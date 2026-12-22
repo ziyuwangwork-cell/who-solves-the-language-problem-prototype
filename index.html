@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Study 2 task prototype</title>
+<meta name="claude:search" content="Working prototype of a language-learning experiment platform with two views. The participant view is what a learner sees: a short draft with six language problems, a timer, AI answers and a later test. The researcher view has session setup, the random allocation grid, a data table and event log with CSV, and a plan for how data are saved. Navy and gold.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#10122e);--ink:light-dark(#1b1d33,#eceef8);--soft:light-dark(#585b74,#b3b7d3);--navy:light-dark(#191C5E,#191C5E);--key:light-dark(#191C5E,#c9cdf5);--gold:#DCA739;--tint:light-dark(#fbf3e0,#2b2740);--line:light-dark(#c9cbdc,#454a7c);--field:light-dark(#fff,#181b40);--none:light-dark(#dcdde4,#5a5e80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Helvetica Neue",Helvetica,Arial,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(22px,3vw,44px);padding-inline:max(16px,calc((100vw - 1140px)/2))}
+h1,h2,h3{line-height:1.15;margin:0;text-wrap:balance}h1{font-size:clamp(28px,4vw,38px)}h2{font-size:24px}h3{font-size:18px}
+p{margin:0;max-width:68ch}.soft{color:var(--soft)}
+button,input,select{font:inherit;color:inherit;min-height:44px;border-radius:4px}
+button{cursor:pointer;border:1.5px solid var(--key);background:none;color:var(--key);padding:8px 18px;font-weight:600}
+button.go{background:var(--navy);color:#fff;border-color:light-dark(#191C5E,#8f95dd)}button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.scroll{overflow-x:auto}[hidden]{display:none!important}
+@media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{border:0;padding:2px 0}.stack td:first-child{font-weight:700}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#demo{background:#DCA739;color:#1b1d33}
+#demo .band{padding-block:10px;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center}
+#demo p{font-size:14.5px;flex:1 1 300px}
+#sw{display:flex;border:2px solid #191C5E;border-radius:6px;overflow:hidden}
+#sw button{border:0;border-radius:0;color:#191C5E;padding:8px 16px}#sw button[aria-pressed=true]{background:#191C5E;color:#fff}
+#sw button:focus-visible{outline-color:#fff;outline-offset:-5px}
+header{background:var(--navy);color:#fff}header .band{padding-block:24px 0}
+header p{color:#d9dbf2;margin-top:8px}
+#who{display:inline-block;background:#fff;color:#191C5E;font-weight:700;padding:4px 12px;border-radius:4px;margin:0 0 12px}
+body.res #who{background:#DCA739;color:#1b1d33}
+nav{display:flex;flex-wrap:wrap;gap:4px;margin-top:20px;align-items:center}
+nav button{border:0;color:#fff;border-radius:4px 4px 0 0;font-weight:500;padding:10px 18px}
+nav button[aria-current=page]{background:var(--bg);color:var(--ink);font-weight:700}
+#saved{margin:0 0 0 auto;font-size:14px;padding:8px 0}
+</style>
+<div id="demo"><div class="band">
+<div id="sw" role="group" aria-label="Switch view"><button id="as-part" data-m="part">Participant view</button><button id="as-res" data-m="res">Researcher view</button></div>
+<p>Prototype demo. Use this bar to see both sides of the platform. It would not exist in the real study, where each side has its own login.</p>
+</div></div>
+<header><div class="band">
+<p id="who"></p>
+<h1 id="h1"></h1>
+<p id="sub"></p>
+<nav aria-label="Pages">
+<button id="nav-session" data-v="session" class="p">Session, week 2</button>
+<button id="nav-test" data-v="test" class="p">Test, week 6</button>
+<button id="nav-setup" data-v="setup" class="r">Setup and allocation</button>
+<button id="nav-data" data-v="data" class="r">Data</button>
+<button id="nav-store" data-v="store" class="r">How data are saved</button>
+<p id="saved" role="status"></p>
+</nav></div></header>
+
+<main>
+<style>
+.set{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:end;margin-bottom:24px}
+.set label{display:grid;gap:4px;font-size:14px;color:var(--soft)}
+.set select{background:var(--field);color:var(--ink);border:1px solid var(--line);padding:6px 10px;font-size:16px}
+.two{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(20px,3vw,44px);align-items:start}
+#draft{font:19px/1.85 Georgia,"Times New Roman",serif;margin-top:12px}
+#draft span{border-bottom:2px solid var(--line);padding:1px 2px}
+#draft .now{background:var(--gold);color:#1b1d33;border-color:var(--gold);font-weight:700}
+#draft .done{border-bottom-style:dotted;color:var(--key)}
+#panel{background:var(--tint);padding:clamp(18px,2.4vw,28px);border-radius:6px;display:grid;gap:16px}
+.top{display:flex;justify-content:space-between;gap:12px;align-items:baseline;flex-wrap:wrap}
+.clock{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--key)}
+.bar{height:6px;background:var(--none);border-radius:3px;overflow:hidden}.bar i{display:block;height:100%;background:var(--key)}
+.steps{display:flex;gap:6px;list-style:none;margin:0;padding:0;font-size:14px}
+.steps li{flex:1;border-top:4px solid var(--none);padding-top:6px;color:var(--soft)}.steps .on{border-color:var(--gold);color:var(--ink);font-weight:700}.steps .ok{border-color:var(--key)}
+#panel input{width:100%;border:1.5px solid var(--key);background:var(--field);padding:10px 12px;font-size:18px}
+#panel label{font-weight:600;display:grid;gap:6px}
+.ans{background:var(--field);border:1.5px solid var(--key);border-radius:6px;padding:14px 16px;display:grid;gap:6px}
+.ans b{font-size:20px}.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section id="v-session" class="band">
+<div class="two">
+<div><h2>Student draft</h2><p id="draft"></p></div>
+<div id="panel" aria-live="polite"></div>
+</div>
+</section>
+
+<style>
+#items{list-style:none;margin:22px 0;padding:0;display:grid;gap:18px}
+#items li{border-top:1px solid var(--line);padding-top:16px}
+#items label{font:19px/1.7 Georgia,"Times New Roman",serif}
+#items input{border:0;border-bottom:2px solid var(--key);background:var(--field);border-radius:0;padding:4px 8px;width:min(100%,220px);font-size:18px}
+</style>
+<section id="v-test" class="band" hidden>
+<h2>Complete each sentence</h2>
+<p style="margin-top:8px">Work alone, without AI or a dictionary. Where a word is given in brackets, use it in the right form.</p>
+<ol id="items"></ol>
+<div class="row"><button class="go" id="submit">Submit</button><p id="tmsg" class="soft" role="status"></p></div>
+</section>
+
+<style>
+.part h2{margin-bottom:6px}
+.part+.part{margin-top:44px}
+table{border-collapse:collapse;width:100%;font-size:14.5px;margin-top:14px}
+th,td{text-align:left;vertical-align:top;padding:9px 10px 9px 0;border-bottom:1px solid var(--line)}th{border-bottom:2px solid var(--key);font-size:14px}
+#rows{min-width:860px}
+.tag{display:inline-block;padding:1px 9px;border-radius:3px;font-weight:600;white-space:nowrap}
+.r0{background:#191C5E;color:#fff;box-shadow:0 0 0 1px light-dark(transparent,#8f95dd)}.r1{background:#DCA739;color:#1b1d33}.r2{background:var(--none);color:var(--ink)}
+#grid{display:grid;grid-template-columns:76px repeat(6,minmax(28px,1fr));gap:3px;margin-top:14px;max-width:760px;font-size:14px;align-items:center}
+#grid i{height:24px;border-radius:2px}#grid .me{font-weight:700;color:var(--key);text-decoration:underline;text-decoration-color:var(--gold);text-decoration-thickness:3px;text-underline-offset:3px}
+.key{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+</style>
+<section id="v-setup" class="band" hidden>
+<div class="part">
+<h2>Session setup</h2>
+<p>In the study the platform assigns the format. Changing it here starts a new session.</p>
+<div class="set" style="margin:16px 0 0">
+<label for="fmt">Working format<select id="fmt"><option value="Pair">Pair</option><option value="Alone">Alone, thinking aloud</option></select></label>
+<label for="timing">Timing<select id="timing"><option value="demo">Demo: move on when ready</option><option value="study">Study: full 2:30 per problem</option></select></label>
+<button id="fresh">Start next unit</button>
+</div>
+<p id="unit" style="margin-top:14px"></p>
+</div>
+<div class="part">
+<h2>Who gets which route</h2>
+<p id="bal"></p>
+<div class="key"><span class="tag r0">Attempt first</span><span class="tag r1">Answer first</span><span class="tag r2">No answer</span></div>
+<div id="grid"></div>
+</div>
+<div class="part">
+<h2>What participants are not told</h2>
+<p>Their screens never name the three routes or the aim of the study. In both routes that begin with an attempt, the instruction is the same, so learners cannot tell in advance whether an answer will follow and try less hard when they expect one.</p>
+</div>
+</section>
+<section id="v-data" class="band" hidden>
+<div class="part">
+<h2>One row per problem</h2>
+<p>These rows feed the H2 model: route predicts whether the point is correct four weeks later.</p>
+<p id="note" class="soft" style="margin-top:6px"></p>
+<div class="row" style="margin-top:14px"><button id="sample">Load a sample session</button><button id="mine" hidden>Back to my entries</button><button id="copy">Copy CSV</button><button id="save" hidden>Download CSV</button><span id="cmsg" class="soft" role="status"></span></div>
+<div class="scroll"><table id="rows"></table></div>
+</div>
+<div class="part">
+<h2>Event log</h2>
+<p>Times are in seconds from the start of the session, so each event can be matched to the recorded talk.</p>
+<div class="row" style="margin-top:14px"><button id="copylog">Copy event log</button><span id="lmsg" class="soft" role="status"></span></div>
+<table id="log"></table>
+</div>
+</section>
+
+<style>
+#flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:26px;list-style:none;margin:20px 0 0;padding:0}
+#flow li{position:relative;background:var(--tint);border-radius:6px;padding:16px;display:grid;gap:6px;align-content:start}
+#flow li+li::before{content:"";position:absolute;left:-20px;top:24px;border:8px solid transparent;border-left:12px solid var(--key)}
+@media(max-width:760px){#flow{grid-template-columns:minmax(0,1fr)}#flow li+li::before{left:20px;top:-20px;border:8px solid transparent;border-top:12px solid var(--key)}}
+</style>
+<section id="v-store" class="band" hidden>
+<div class="part">
+<h2>In this prototype</h2>
+<p>Entries are saved only in this browser, on this device, after every action. A refresh does not lose them, and nothing is sent to a server, to the applicant, or to anyone else.</p>
+<div class="row" style="margin-top:14px"><button id="wipe">Delete saved entries</button><span id="wmsg" class="soft" role="status"></span></div>
+</div>
+<div class="part">
+<h2>Planned for the study</h2>
+<p>The steps below are a plan. They would follow the university’s data rules and the approved ethics application.</p>
+<ol id="flow">
+<li><h3>Learner’s browser</h3><p>Each action is saved the moment it happens. If the connection drops, it waits in the browser and is sent again later.</p></li>
+<li><h3>Secure study database</h3><p>Entries arrive over an encrypted connection and are stored under a code such as P01-A, never a name.</p></li>
+<li><h3>Restricted access</h3><p>Only the research team can log in. The list that links codes to names is kept in a separate place.</p></li>
+<li><h3>Analysis files</h3><p>Coded data are exported as CSV for R. Week 6 scores join week 2 data through the same code.</p></li>
+</ol>
+</div>
+<div class="part">
+<h2>What is kept, and where</h2>
+<table class="stack"><thead><tr><th>Data</th><th>Example</th><th>Stored</th></tr></thead><tbody>
+<tr><td>Problem data</td><td>Route, attempt, score, time</td><td>Study database, by code</td></tr>
+<tr><td>Event log</td><td>When an attempt locked or an answer appeared</td><td>Study database, by code</td></tr>
+<tr><td>Recordings and transcripts</td><td>Video call, screen, corrected transcript</td><td>Encrypted university storage, apart from the database</td></tr>
+<tr><td>Names and contact details</td><td>Consent form, email for the week 6 invitation</td><td>Separate restricted file</td></tr>
+</tbody></table>
+<p style="margin-top:16px">A learner who withdraws can be removed by code from the first two, and from the recordings by session. How long each kind is kept will be set in the ethics application.</p>
+</div>
+</section>
+</main>
+
+<style>
+#fit{border-top:1px solid var(--line)}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin-top:18px}
+.three div{border-top:4px solid var(--line);padding-top:12px;display:grid;gap:6px;align-content:start}.three .here{border-color:var(--gold)}
+#fit ul{margin:8px 0 0;padding-left:20px}
+footer{background:var(--navy);color:#d9dbf2;font-size:14.5px}
+@media(max-width:760px){.three{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section id="fit" class="band" hidden>
+<h2>Where this page fits</h2>
+<div class="three">
+<div><h3>Study 1: open AI chat</h3><p>Pairs write in a shared document. Half also have a chat panel with a live model, used as they wish. This page is not used.</p></div>
+<div class="here"><h3>Study 2: this platform</h3><p>The platform controls who sees an answer and when. Answers are fixed in advance, so no live model runs in the session.</p></div>
+<div><h3>Study 3: classroom version</h3><p>Groups use the sequence that worked in Study 2, now with a live model that can adapt its help.</p></div>
+</div>
+<h3 style="margin-top:32px">What the prototype leaves out</h3>
+<ul>
+<li>It shows 6 problems; the study uses 24, eight per route.</li>
+<li>Pairs share one screen here, and only learner A takes the test; the study links two computers, tests both learners, and records the video call.</li>
+<li>There are no logins, and entries stay in this browser instead of a study database.</li>
+<li>Materials are checked by teachers before the study, so teachers need no view here. A teacher view belongs to the classroom version in Study 3.</li>
+<li>The answers and test items are samples; in the study, two experienced English teachers check every answer.</li>
+<li>Automatic scoring only confirms listed answers. Anything else is marked for a human scorer.</li>
+</ul>
+</section>
+<footer><div class="band" style="padding-block:20px"><p id="foot"></p><p style="margin-top:6px">Prototype by Ziyu Wang for a PhD research proposal. Entries stay in this browser and are never sent anywhere.</p></div></footer>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LIMIT=150, LOCK=90; // seconds per problem; latest moment an attempt locks
+const ROUTES=['Attempt first','Answer first','No answer'];
+
+// ---- Materials: before = draft text leading up to the problem ----
+const P=[
+ {type:'Agreement',before:'The number of students who work ',bad:'have risen',fix:'has risen',ok:['has risen'],why:'The subject is “the number”, which is singular, so the verb is “has risen”. “A number of students” works the other way and takes a plural verb.',
+  test:['The number of visitors','grown since May.','have'],tok:['has']},
+ {type:'Verb without preposition',before:' in recent years, and many newspaper articles ',bad:'discuss about',fix:'discuss',ok:['discuss'],why:'“Discuss” takes a direct object, so no preposition follows it. Use “about” with “talk”, or with the noun “discussion”.',
+  test:['At yesterday’s meeting we','the new timetable for an hour.','discuss'],tok:['discussed']},
+ {type:'Preposition after noun',before:' this question. Some people say that a part-time job has a strong ',bad:'effect to',fix:'effect on',ok:['effect on'],why:'The noun “effect” takes “on” before the thing that changes. Something has an effect on grades, on health, or on people.',
+  test:['Social media can have a serious effect','sleep.',''],tok:['on','upon']},
+ {type:'Linking word',before:' students’ grades. Others disagree. ',bad:'Despite they are busy',fix:'Although they are busy',ok:['although they are busy','although they’re busy','though they are busy','even though they are busy','despite being busy','in spite of being busy'],why:'“Despite” is a preposition, so a full clause cannot follow it directly. Use “although they are busy” or “despite being busy”.',
+  test:['','it was raining, the match went ahead.','despite or although'],tok:['although']},
+ {type:'Uncountable noun',before:', working students often plan their time well, and managers often give young workers ',bad:'many useful advices',fix:'a lot of useful advice',ok:['a lot of useful advice','lots of useful advice','much useful advice','useful advice','many useful pieces of advice','many pieces of useful advice','some useful advice'],why:'“Advice” is uncountable, so it has no plural and does not go with “many”. Say “a lot of useful advice”, or count it with “pieces of advice”.',
+  test:['Before the interview, my teacher gave me some good','.','advice'],tok:['advice']},
+ {type:'Verb pattern',before:'. For this reason, universities should not ban part-time work; instead, they should ',bad:'suggest students to limit',fix:'suggest that students limit',ok:['suggest that students limit','suggest students limit','suggest that students should limit','suggest students should limit','advise students to limit'],why:'“Suggest” is not followed by a person plus “to” and a verb. Use “suggest that students limit”, or change the verb to “advise students to limit”.',
+  test:['The doctor suggested','a week off.','he, take'],tok:['that he take','he take','that he should take','he should take','that he took','he took']}
+];
+const END=' their working hours.';
+
+// ---- Balanced allocation: units in blocks of three; problem sets rotate through the routes ----
+function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function allocate(seed){const r=rng(seed),A=[];
+ for(let b=0;b<4;b++){const p=P.map((_,i)=>i);for(let i=5;i>0;i--){const j=Math.floor(r()*(i+1));[p[i],p[j]]=[p[j],p[i]]}
+  for(let k=0;k<3;k++){const row=Array(6);for(let s=0;s<3;s++)for(const q of p.slice(s*2,s*2+2))row[q]=(s+k)%3;A.push(row)}}
+ return A}
+let SEED=1;for(;;SEED++){const a=allocate(SEED)[0];if(a[0]===0&&a[1]===1&&a[2]===2)break} // demo unit 1 meets all three routes early
+const A=allocate(SEED);
+
+// ---- State ----
+const blank=(unit,fmt)=>({unit,fmt,i:0,stage:'ready',typed:'',t0:0,p0:0,rec:P.map(()=>({})),log:[],test:P.map(()=>''),scored:null,sample:false});
+let S=blank(1,'Pair'),view='session',mode='part',tick=null,timing='demo',mine=null,kept=true;
+const HOME={part:'session',res:'setup'},SIDE={session:'part',test:'part',setup:'res',data:'res',store:'res'};
+const code=()=>(S.fmt==='Pair'?'P':'A')+String(S.unit).padStart(2,'0');
+// ---- Saving: this browser only ----
+const KEY='study2-prototype';
+function save(){if(S.sample)return status();try{localStorage.setItem(KEY,JSON.stringify({S,timing,view,mode,at:Date.now()}));kept=true}catch{kept=false}status()}
+function status(){$('saved').textContent=S.sample?'Sample data shown':!kept?'Not saved: keep this page open':S.log.length||S.scored?'Saved in this browser':''}
+const now=()=>Date.now(), sec=ms=>Math.round(ms/1000);
+const route=i=>A[S.unit-1][i];
+const norm=s=>s.toLowerCase().replace(/[’']/g,'’').replace(/[.,;!?]+$/,'').replace(/\s+/g,' ').trim();
+const mark=(s,ok)=>!norm(s)?'0':ok.includes(norm(s))?'1':'check';
+function ev(what,detail=''){S.log.push({t:sec(now()-S.t0),q:S.i+1,r:ROUTES[route(S.i)],what,detail})}
+let beat=0;
+
+function start(){if(!S.t0)S.t0=now();S.p0=now();S.typed='';ev('Problem opened');
+ if(route(S.i)===1)reveal();else{S.stage='try';draw();$('try')?.focus()}
+ clearInterval(tick);tick=setInterval(clock,250)}
+function lock(auto){const r=S.rec[S.i];r.attempt=S.typed.trim();r.score=mark(r.attempt,P[S.i].ok);r.lockAt=sec(now()-S.p0);
+ ev(auto?'Attempt locked at time limit':'Attempt locked',r.attempt);
+ if(route(S.i)===0)reveal();else{S.stage='talk';draw()}}
+function reveal(){S.rec[S.i].shown=sec(now()-S.p0);ev('AI answer shown',P[S.i].fix);S.stage='talk';draw()}
+function next(){const r=S.rec[S.i];r.time=Math.min(sec(now()-S.p0),timing==='study'?LIMIT:1e9);r.done=true;ev('Problem closed');
+ clearInterval(tick);S.i<5?(S.i++,start()):(S.stage='end',draw())}
+function clock(){const u=(now()-S.p0)/1000,left=Math.max(0,Math.ceil(LIMIT-u)),c=$('clock');if(!c)return;
+ c.textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');$('fill').style.width=100*left/LIMIT+'%';
+ const n=$('next');if(n)n.disabled=timing==='study'&&left>0;
+ if(++beat%8===0)save();
+ if(S.stage==='try'&&timing==='study'&&u>=LOCK)lock(true)}
+
+// ---- Drawing ----
+function drawDraft(){$('draft').innerHTML=P.map((p,i)=>{const r=S.rec[i],d=r.done;
+ const txt=d?(route(i)===2?(r.attempt||p.bad):p.fix):p.bad;
+ return esc(p.before)+`<span class="${d?'done':i===S.i&&S.stage!=='end'?'now':''}">${esc(txt)}</span>`}).join('')+esc(END)}
+function draw(){drawDraft();const pair=S.fmt==='Pair',p=P[S.i],r=route(S.i),x=S.rec[S.i];
+ if(S.stage==='end'){$('panel').innerHTML='<h2>Session complete</h2><p>Thank you. The next part is a short test in four weeks. You will receive an invitation.</p><p class="soft">Demo: you can open the week 6 test now, or switch to the researcher view to see what was recorded.</p><div class="row"><button class="go" id="toT">Open the test</button><button id="toD">See the recorded data</button></div>';
+  $('toT').onclick=()=>show('test');$('toD').onclick=()=>show('data');save();return}
+ const ask=pair?'Talk it over, agree on a solution, and lock it.':'Think aloud, decide on a solution, and lock it.';
+ let h=`<div class="top"><h2>Problem ${S.i+1} of 6</h2></div>`;
+ if(S.stage==='ready')h+=`<p>The marked words in the draft are wrong. ${pair?'Work on them together, aloud.':'Work on them and say your thoughts aloud.'} Sometimes an AI answer will appear.</p><div class="row"><button class="go" id="begin">Start</button></div>`;
+ else{h+='<div><span class="clock" id="clock"></span><div class="bar"><i id="fill"></i></div></div>';
+  if(S.stage==='try')h+=`<p>${ask}</p><label for="try">How would you write “${esc(p.bad)}”?<input id="try" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(S.typed)}"></label><div class="row"><button class="go" id="lock">Lock ${pair?'our':'my'} solution</button></div>`;
+  else{if(r!==1)h+=`<p>Locked solution: <b>${esc(x.attempt)||'none entered'}</b></p>`;
+   if(r!==2)h+=`<div class="ans"><span class="soft">AI answer</span><b>${esc(p.fix)}</b><p>${esc(p.why)}</p></div>`;
+   h+=`<p>${[pair?'Compare it with your solution. What is different, and why?':'Compare it with your solution aloud. What is different, and why?',pair?'Discuss the answer together. Why is the draft wrong?':'Explain aloud why the draft is wrong.',pair?'Keep talking: how sure are you both?':'Keep thinking aloud: how sure are you?'][r]}</p><div class="row"><button class="go" id="next">${S.i<5?'Next problem':'Finish session'}</button></div>`}}
+ $('panel').innerHTML=h;
+ if($('begin'))$('begin').onclick=start;
+ if($('next'))$('next').onclick=next;
+ if($('lock')){const f=$('try'),b=$('lock'),u=()=>{S.typed=f.value;b.disabled=!f.value.trim()};f.oninput=u;u();b.onclick=()=>lock(false);f.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing&&f.value.trim()){e.preventDefault();lock(false)}}}
+ if(S.stage!=='ready')clock();save()}
+function drawTest(){$('items').innerHTML=P.map((p,i)=>`<li><label for="d${i}">${i+1}. ${esc(p.test[0])} <input id="d${i}" data-i="${i}" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(S.test[i])}"> ${esc(p.test[1])}${p.test[2]?` <span class="soft">(${esc(p.test[2])})</span>`:''}</label></li>`).join('');
+ $('items').oninput=e=>{S.test[e.target.dataset.i]=e.target.value;S.scored=null;$('tmsg').textContent='';save()}}
+const HEAD=['participant','unit','format','problem','type','route','attempt','attempt_score','answer_shown_s','time_s','delayed_answer','delayed_score'];
+const table=()=>P.map((p,i)=>{const r=S.rec[i];return[code()+(S.fmt==='Pair'?'-A':''),S.unit,S.fmt,i+1,p.type,ROUTES[route(i)],r.attempt??'',r.score??'',r.shown??'',r.time??'',S.scored?S.test[i]:'',S.scored?S.scored[i]:'']});
+function drawData(){
+ const any=S.log.length||S.scored;
+ $('note').textContent=S.sample?'Sample entries, not participant data.':any?`Entries made in the participant view, unit ${S.unit}.`:'Nothing recorded yet. Work through the session in the participant view, or load a sample.';
+ $('mine').hidden=!(S.sample&&mine);
+ const name=['Code','Unit','Format','Problem','Type','Route','Attempt','Attempt score','Answer shown (s)','Time (s)','Delayed answer','Delayed score'];
+ $('rows').innerHTML='<thead><tr>'+name.map(n=>`<th>${n}</th>`).join('')+'</tr></thead><tbody>'+table().map((r,i)=>'<tr>'+r.map((c,k)=>k===5?`<td><span class="tag r${route(i)}">${c}</span></td>`:`<td>${c==='check'?'Human check':c===''?'<span class="soft">–</span>':esc(c)}</td>`).join('')+'</tr>').join('')+'</tbody>';
+ $('log').innerHTML='<thead><tr><th>Time (s)</th><th>Problem</th><th>Event</th><th>Detail</th></tr></thead><tbody>'+(S.log.map(l=>`<tr><td>${l.t}</td><td>${l.q}</td><td>${esc(l.what)}</td><td>${esc(l.detail)}</td></tr>`).join('')||'<tr><td colspan="4" class="soft">No events yet.</td></tr>')+'</tbody>'}
+function drawSetup(){$('fmt').value=S.fmt;$('timing').value=timing;
+ const st={ready:'not started',try:'solution being entered',talk:'talk after the solution or answer',end:'session complete'}[S.stage];
+ $('unit').innerHTML=`Now running: <b>${code()}</b>, unit ${S.unit} of 12. `+(S.stage==='end'?'Session complete.':`Problem ${S.i+1} of 6, <span class="tag r${route(S.i)}">${ROUTES[route(S.i)]}</span>, ${st}.`);
+ const cnt=P.map((_,q)=>[0,1,2].map(r=>A.filter(u=>u[q]===r).length)),even=cnt.every(c=>c.every(n=>n===4))&&A.every(u=>[0,1,2].every(r=>u.filter(x=>x===r).length===2));
+ $('bal').textContent=even?'Each unit gets two problems per route, and across the 12 units each problem appears four times in every route. The underlined unit is the one now running.':'Allocation is not balanced.';
+ $('grid').innerHTML='<span></span>'+P.map((_,q)=>`<span>P${q+1}</span>`).join('')+A.map((u,k)=>`<span class="${k+1===S.unit?'me':''}">${k<6?'Pair':'Alone'} ${k+1}</span>`+u.map((r,q)=>`<i class="r${r}" role="img" aria-label="Problem ${q+1}: ${ROUTES[r]}"></i>`).join('')).join('')}
+function csv(h=HEAD,rows=table()){const q=c=>{let s=String(c);if(/^[=+\-@]/.test(s))s="'"+s;return/[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};return[h,...rows].map(r=>r.map(q).join(',')).join('\n')}
+function show(v){view=v;mode=SIDE[v];const part=mode==='part';document.body.classList.toggle('res',!part);
+ $('as-part').setAttribute('aria-pressed',part);$('as-res').setAttribute('aria-pressed',!part);
+ $('who').textContent=part?'For participants: the learner’s screen':'For researchers: hidden from participants';
+ $('h1').textContent=part?(v==='test'?'Language test':'Revise the draft'):'Study 2 control and data';
+ $('sub').textContent=part?(v==='test'?`Learner ${code()}${S.fmt==='Pair'?'-A':''}, working alone.`:S.fmt==='Pair'?`Learners ${code()}-A and ${code()}-B, working together.`:`Learner ${code()}, thinking aloud.`):'Assign sessions, check the balance of routes, and export what the platform recorded.';
+ $('foot').textContent=part?`Your answers are saved under the code ${code()}, not your name. You can stop at any time.`:'';$('foot').hidden=!part;
+ for(const b of document.querySelectorAll('nav button'))b.hidden=b.classList.contains(part?'r':'p');
+ for(const k of Object.keys(SIDE)){$('v-'+k).hidden=k!==v;k===v?$('nav-'+k).setAttribute('aria-current','page'):$('nav-'+k).removeAttribute('aria-current')}
+ $('fit').hidden=v!=='setup';
+ ({session:draw,test:drawTest,setup:drawSetup,data:drawData,store(){}})[v]();save();scrollTo(0,0)}
+function reset(fmt,step){clearInterval(tick);const lo=fmt==='Pair'?1:7;S=blank(step&&S.fmt===fmt?lo+(S.unit-lo+1)%6:lo,fmt);mine=null;drawSetup();save()}
+function sample(){clearInterval(tick);if(!S.sample)mine={S,at:now()};const f=S.fmt,u=S.unit;S=blank(u,f);S.sample=true;
+ const tries=['has risen','discuss','effect on','even though they are busy','many useful advice','suggest that students limit'],later=['has','discussed','to','although','advice','that he take'],took=[96,71,104,88,112,93];let t=0;
+ P.forEach((p,i)=>{const r=route(i),x=S.rec[i],T=took[i],L=[34,0,52,41,58,47][i]||38,add=(a,w,d='')=>S.log.push({t:t+a,q:i+1,r:ROUTES[r],what:w,detail:d});
+  add(0,'Problem opened');if(r!==1){x.attempt=tries[i];x.score=mark(tries[i],p.ok);x.lockAt=L;add(L,'Attempt locked',tries[i])}
+  if(r!==2){x.shown=r?0:L;add(x.shown,'AI answer shown',p.fix)}x.time=T;x.done=true;add(T,'Problem closed');t+=T});
+ S.i=5;S.stage='end';S.test=later;S.scored=later.map((s,i)=>mark(s,P[i].tok));drawData();status()}
+// after a reload or a look at the sample, time away does not count
+function resume(s,at){S=s;const gap=now()-at;if(S.t0){S.t0+=gap;S.p0+=gap}clearInterval(tick);if(S.stage==='try'||S.stage==='talk')tick=setInterval(clock,250)}
+
+// ---- Events ----
+for(const b of document.querySelectorAll('nav button'))b.onclick=()=>show(b.dataset.v);
+for(const b of document.querySelectorAll('#sw button'))b.onclick=()=>show(HOME[b.dataset.m]);
+$('mine').onclick=()=>{resume(mine.S,mine.at);mine=null;drawData();save()};
+$('wipe').onclick=()=>{clearInterval(tick);S=blank(1,'Pair');mine=null;timing='demo';try{localStorage.removeItem(KEY)}catch{}status();$('wmsg').textContent='Deleted. The platform is back at unit 1.'};
+$('fmt').onchange=e=>reset(e.target.value,false);
+$('timing').onchange=e=>{timing=e.target.value;if(S.stage!=='ready'&&S.stage!=='end')clock();save()};
+$('fresh').onclick=()=>reset(S.fmt,true);
+$('sample').onclick=sample;
+$('submit').onclick=()=>{S.scored=S.test.map((s,i)=>mark(s,P[i].tok));$('tmsg').textContent='Submitted. Thank you, the study is complete.';save()};
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(csv());$('cmsg').textContent='Copied. Paste it into a spreadsheet or R.'}catch{$('cmsg').textContent='Copying was blocked by this browser.'}};
+if(window.top===window){$('save').hidden=false;$('save').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv()],{type:'text/csv'}));a.download=`study2_unit${S.unit}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}}
+$('copylog').onclick=async()=>{try{await navigator.clipboard.writeText(csv(['participant','time_s','problem','route','event','detail'],S.log.map(l=>[code(),l.t,l.q,l.r,l.what,l.detail])));$('lmsg').textContent='Copied.'}catch{$('lmsg').textContent='Copying was blocked by this browser.'}};
+const boot=d=>{if(!d?.S)try{d=JSON.parse(localStorage.getItem(KEY))}catch{}
+ if(d?.S&&d.S.rec?.length===6&&SIDE[d.view]){timing=d.timing;view=d.view;resume(d.S,d.at??now())}show(view)};
+const hot=window.claude?.hot;hot?.snapshot?.(()=>({S,timing,view,at:now()}));
+hot?.ready?hot.ready(boot):boot(hot?.data);
+}
+</script>
+</body>
+</html>
